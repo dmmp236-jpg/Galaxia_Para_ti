@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Galaxia para Ti</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #03040a; /* Un tono oscuro con un micro toque azulado/morado */
+            font-family: 'Courier New', Courier, monospace;
+            touch-action: none; 
+        }
+        canvas {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="universo"></canvas>
+
+    <script>
+        const canvas = document.getElementById('universo');
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        let particulas = [];
+        let objetosRender = [];
+        let estrellasFondo = [];
+        let cometas = [];
+        
+        const textos = [
+            "FELIZ CUMPLEAÑOS", 
+            "ERES MAGIA", 
+            "TE QUIERO MUCHISIMO", 
+            "ERES INCREIBLE", 
+            "PASTELADO", 
+            "AMISTAD ETERNA"
+        ];
+
+        const frasesCometas = [
+            "Tu puedes", 
+            "Eres la mejor", 
+            "Forever", 
+            "Un dia sin ti es como soportar otro Mega Apagon Nacional"
+        ];
+        
+        let rotY = 0; 
+        let inclinacionX = 1.2; 
+        let escalaGlobal = 1; 
+
+        let arrastrando = false;
+        let xAnterior = 0;
+        let yAnterior = 0;
+        let distanciaInicial = 0;
+
+        function inicializarFondoEspacial() {
+            estrellasFondo = [];
+            // Aumentamos a 800 estrellas para que se vea más lleno
+            for (let i = 0; i < 800; i++) {
+                estrellasFondo.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    radio: Math.random() * 1.5,
+                    opacidad: Math.random(),
+                    velocidadParpadeo: (Math.random() * 0.02) + 0.005,
+                    // El 4% de las estrellas serán súper brillantes con destellos
+                    esBrillante: Math.random() > 0.96 
+                });
+            }
+        }
+
+        function lanzarCometa() {
+            let llevaTexto = Math.random() > 0.5;
+            let textoAleatorio = llevaTexto ? frasesCometas[Math.floor(Math.random() * frasesCometas.length)] : "";
+            
+            cometas.push({
+                x: (Math.random() * canvas.width) + canvas.width/2, 
+                y: -50,
+                // Cometas más rápidos y grandes
+                velocidadX: - (Math.random() * 6 + 6), 
+                velocidadY: (Math.random() * 6 + 6),
+                longitud: Math.random() * 150 + 100,
+                grosor: Math.random() * 3 + 2, 
+                texto: textoAleatorio
+            });
+        }
+
+        function crearGalaxia() {
+            particulas = [];
+            const numeroBrazos = 3;
+            for(let i = 0; i < 4000; i++) {
+                let r = Math.pow(Math.random(), 2) * 400; 
+                let brazo = i % numeroBrazos;
+                let angulo = (r * 0.03) + (brazo * Math.PI * 2 / numeroBrazos);
+                
+                let dispersion = (400 - r) * 0.15;
+                angulo += (Math.random() - 0.5) * dispersion / (r + 1) * 2;
+                
+                let tx = Math.cos(angulo) * r;
+                let tz = Math.sin(angulo) * r;
+                let ty = (Math.random() - 0.5) * 10; 
+                
+                const colores = ['#ff1493', '#ff69b4', '#c71585', '#ffffff', '#ffb6c1'];
+                let color = colores[Math.floor(Math.random() * colores.length)];
+                
+                particulas.push({ tipo: 'estrella', x: tx, y: ty, z: tz, color: color, tamaño: Math.random() * 2 + 0.5 });
+            }
+
+            for(let i = 0; i < 1000; i++) {
+                let t = Math.random() * Math.PI * 2;
+                let hx = 16 * Math.pow(Math.sin(t), 3);
+                let hy = -(13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t));
+                
+                hx = (hx + (Math.random() - 0.5)) * 6; 
+                hy = (hy + (Math.random() - 0.5)) * 6;
+                let hz = (Math.random() - 0.5) * 20;
+                
+                particulas.push({ tipo: 'corazon', x: hx, y: hy - 180, z: hz, color: '#ffb6c1', tamaño: Math.random() * 2.5 + 1 });
+            }
+        }
+
+        function animar() {
+            ctx.fillStyle = '#03040a';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // 1. DIBUJAR ESTRELLAS DE FONDO CON EFECTO DE BRILLO
+            estrellasFondo.forEach(e => {
+                e.opacidad += e.velocidadParpadeo;
+                if(e.opacidad >= 1 || e.opacidad <= 0.1) e.velocidadParpadeo *= -1; 
+                
+                if (e.esBrillante) {
+                    // Estrellas súper brillantes con cruz
+                    ctx.shadowBlur = 15;
+                    ctx.shadowColor = 'rgba(255, 255, 255, 0.8)';
+                    ctx.fillStyle = `rgba(255, 255, 255, ${e.opacidad})`;
+                    
+                    ctx.beginPath();
+                    ctx.arc(e.x, e.y, e.radio * 1.5, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Dibujar los destellos (la cruz)
+                    ctx.strokeStyle = `rgba(255, 255, 255, ${e.opacidad * 0.6})`;
+                    ctx.lineWidth = 1;
+                    ctx.beginPath();
+                    ctx.moveTo(e.x - e.radio * 8, e.y);
+                    ctx.lineTo(e.x + e.radio * 8, e.y);
+                    ctx.moveTo(e.x, e.y - e.radio * 8);
+                    ctx.lineTo(e.x, e.y + e.radio * 8);
+                    ctx.stroke();
+                    ctx.shadowBlur = 0; // Apagar sombra
+                } else {
+                    // Estrellas normales
+                    ctx.fillStyle = `rgba(200, 220, 255, ${e.opacidad * 0.7})`;
+                    ctx.beginPath();
+                    ctx.arc(e.x, e.y, e.radio, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            });
+
+            // 2. LÓGICA DE COMETAS MEJORADA
+            if(Math.random() < 0.015) lanzarCometa(); 
+
+            for (let i = cometas.length - 1; i >= 0; i--) {
+                let c = cometas[i];
+                c.x += c.velocidadX;
+                c.y += c.velocidadY;
+
+                // Hacer el cometa más brillante
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = 'rgba(150, 200, 255, 0.8)';
+
+                let gradiente = ctx.createLinearGradient(c.x, c.y, c.x - c.velocidadX * (c.longitud/20), c.y - c.velocidadY * (c.longitud/20));
+                gradiente.addColorStop(0, 'rgba(255, 255, 255, 1)');
+                gradiente.addColorStop(0.2, 'rgba(200, 230, 255, 0.8)');
+                gradiente.addColorStop(1, 'rgba(255, 255, 255, 0)');
+
+                ctx.strokeStyle = gradiente;
+                ctx.lineWidth = c.grosor;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(c.x, c.y);
+                ctx.lineTo(c.x - (c.velocidadX * (c.longitud/15)), c.y - (c.velocidadY * (c.longitud/15)));
+                ctx.stroke();
+                
+                ctx.shadowBlur = 0;
+
+                if(c.texto !== "") {
+                    ctx.font = "bold 14px Arial";
+                    ctx.fillStyle = "rgba(255, 255, 255, 0.95)";
+                    ctx.textAlign = "left";
+                    ctx.shadowColor = '#000';
+                    ctx.shadowBlur = 5;
+                    ctx.fillText(c.texto, c.x + 15, c.y + 10);
+                    ctx.shadowBlur = 0; 
+                }
+
+                if (c.x < -200 || c.y > canvas.height + 200) {
+                    cometas.splice(i, 1);
+                }
+            }
+            
+            // 3. DIBUJAR LA GALAXIA 3D
+            if (!arrastrando) rotY -= 0.002; 
+            objetosRender = [];
+
+            particulas.forEach(p => {
+                let x1 = p.x * Math.cos(rotY) - p.z * Math.sin(rotY);
+                let z1 = p.x * Math.sin(rotY) + p.z * Math.cos(rotY);
+                let y1 = p.y;
+                
+                let y2 = y1 * Math.cos(inclinacionX) - z1 * Math.sin(inclinacionX);
+                let z2 = y1 * Math.sin(inclinacionX) + z1 * Math.cos(inclinacionX);
+                
+                objetosRender.push({ tipo: 'punto', x: x1, y: y2, z: z2, color: p.color, tamaño: p.tamaño });
+            });
+
+            textos.forEach((txt, index) => {
+                let anguloTexto = (index / textos.length) * Math.PI * 2;
+                let radio = 350; 
+                
+                let cx = Math.cos(anguloTexto + rotY) * radio;
+                let cz = Math.sin(anguloTexto + rotY) * radio;
+                let cy = Math.sin(rotY * 5 + anguloTexto) * 15; 
+                
+                let cy2 = cy * Math.cos(inclinacionX) - cz * Math.sin(inclinacionX);
+                let cz2 = cy * Math.sin(inclinacionX) + cz * Math.cos(inclinacionX);
+                
+                objetosRender.push({ tipo: 'texto', texto: txt, x: cx, y: cy2, z: cz2 });
+            });
+
+            objetosRender.push({ tipo: 'agujero_negro', x: 0, y: 0, z: 0 });
+            objetosRender.sort((a, b) => b.z - a.z);
+
+            const focalLength = 500;
+            const distanciaCamara = 700;
+
+            objetosRender.forEach(obj => {
+                let escala = (focalLength / (focalLength + obj.z + distanciaCamara)) * escalaGlobal;
+                if (escala <= 0) return;
+                
+                let px = (canvas.width / 2) + obj.x * escala;
+                let py = (canvas.height / 2) + obj.y * escala;
+
+                if (obj.tipo === 'punto') {
+                    ctx.fillStyle = obj.color;
+                    ctx.beginPath();
+                    ctx.arc(px, py, obj.tamaño * escala, 0, Math.PI * 2);
+                    ctx.fill();
+                } 
+                else if (obj.tipo === 'texto') {
+                    ctx.font = `bold ${Math.max(8, 22 * escala)}px Arial`;
+                    ctx.fillStyle = `rgba(255, 180, 220, ${Math.min(1, escala * 1.5)})`;
+                    ctx.textAlign = 'center';
+                    ctx.shadowColor = '#ff1493';
+                    ctx.shadowBlur = 10;
+                    ctx.fillText(obj.texto, px, py);
+                    ctx.shadowBlur = 0; 
+                }
+                else if (obj.tipo === 'agujero_negro') {
+                    let radio = 60 * escala;
+                    let gradiente = ctx.createRadialGradient(px, py, radio * 0.2, px, py, radio * 2);
+                    gradiente.addColorStop(0, 'black');
+                    gradiente.addColorStop(0.4, 'black');
+                    gradiente.addColorStop(1, 'rgba(255, 20, 147, 0)'); 
+                    
+                    ctx.fillStyle = gradiente;
+                    ctx.beginPath();
+                    ctx.arc(px, py, radio * 2, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            });
+
+            requestAnimationFrame(animar);
+        }
+
+        inicializarFondoEspacial();
+        crearGalaxia();
+        animar();
+
+        // CONTROLES DE RATÓN Y TÁCTIL
+        window.addEventListener('mousedown', (e) => { arrastrando = true; xAnterior = e.clientX; yAnterior = e.clientY; });
+        window.addEventListener('mouseup', () => arrastrando = false);
+        window.addEventListener('mouseleave', () => arrastrando = false);
+        window.addEventListener('mousemove', (e) => {
+            if(arrastrando) {
+                let deltaX = e.clientX - xAnterior;
+                let deltaY = e.clientY - yAnterior;
+                rotY -= deltaX * 0.005; 
+                inclinacionX -= deltaY * 0.005; 
+                if(inclinacionX > 1.5) inclinacionX = 1.5;
+                if(inclinacionX < 0.1) inclinacionX = 0.1;
+                xAnterior = e.clientX;
+                yAnterior = e.clientY;
+            }
+        });
+        window.addEventListener('wheel', (e) => {
+            escalaGlobal -= e.deltaY * 0.001;
+            if(escalaGlobal < 0.4) escalaGlobal = 0.4;
+            if(escalaGlobal > 3) escalaGlobal = 3;
+        });
+        window.addEventListener('touchstart', (e) => {
+            if(e.touches.length === 1) { 
+                arrastrando = true; xAnterior = e.touches[0].clientX; yAnterior = e.touches[0].clientY;
+            } else if (e.touches.length === 2) { 
+                arrastrando = false;
+                distanciaInicial = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+            }
+        }, {passive: false});
+        window.addEventListener('touchend', () => arrastrando = false);
+        window.addEventListener('touchmove', (e) => {
+            e.preventDefault(); 
+            if(arrastrando && e.touches.length === 1) {
+                let deltaX = e.touches[0].clientX - xAnterior;
+                let deltaY = e.touches[0].clientY - yAnterior;
+                rotY -= deltaX * 0.005; inclinacionX -= deltaY * 0.005;
+                if(inclinacionX > 1.5) inclinacionX = 1.5; if(inclinacionX < 0.1) inclinacionX = 0.1;
+                xAnterior = e.touches[0].clientX; yAnterior = e.touches[0].clientY;
+            } else if (e.touches.length === 2) {
+                let distanciaActual = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+                escalaGlobal += (distanciaActual - distanciaInicial) * 0.01;
+                if(escalaGlobal < 0.4) escalaGlobal = 0.4; if(escalaGlobal > 3) escalaGlobal = 3;
+                distanciaInicial = distanciaActual;
+            }
+        }, {passive: false});
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+            inicializarFondoEspacial(); crearGalaxia();
+        });
+    </script>
+</body>
+</html>
